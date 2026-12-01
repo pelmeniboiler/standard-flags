@@ -1,0 +1,104 @@
+Flags in styles/flags/ come from five sources.
+
+1. flag-icons (https://github.com/lipis/flag-icons), MIT:
+
+The MIT License (MIT)
+
+Copyright (c) 2013 Panayiotis Lipiridis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. hata (@johnmorrisdotca/hata), MIT for its code:
+
+MIT License
+
+Copyright (c) 2026 John Morris
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Its flags are drawings from Wikimedia Commons, each in the public domain, under CC0, or (Mississippi's)
+"copyrighted free use" (any use, no conditions); hata's manifest.json records each file, author and licence.
+Used here: the US states and DC, Syria (2025), the Islamic Emirate of Afghanistan, Iran's Lion and Sun
+(1964-1980), Tibet, and the local flags of French Guiana, Guadeloupe, Martinique, Réunion, Saint-Pierre and
+Miquelon, Wallis and Futuna, and Mayotte.
+Saint-Barthélemy's local flag ("Flag of Saint Barthélemy (local).svg") is CC BY 2.5
+(https://creativecommons.org/licenses/by/2.5); its arms are from User:Manassas's "Blason St Barthélémy TOM
+entire.svg" on Wikimedia Commons. Here it is redrawn in the theme's two colours.
+
+3. Drawn for this site (build/flags-extra), from their official descriptions: Artsakh, Abkhazia,
+Northern Cyprus, Kurdistan, New England, Transnistria, Ichkeria, Sealand, Azawad, Biafra,
+Chechnya, Gagauzia and Somaliland (its shahada's lettering taken from hata's
+public-domain drawing of the Islamic Emirate's flag).
+
+4. Wikimedia Commons, public domain (each file page marks it so): the Gadsden flag ("Gadsden flag.svg"), the
+Green Mountain Boys' flag ("Flag of the Vermont Republic.svg", released into the public domain by its author,
+Lexicon), An Appeal to Heaven ("An Appeal to Heaven Flag.svg") and the Ink Flag ("Flag of Israel (1948).svg").
+Kept in build/flags-extra (gad, gmb, aph, ink), made smaller by svgo. The Sons of Liberty's rebellious stripes
+(sol) and Washington's Headquarters flag (gwh) are drawn there for this site.
+
+5. Arms on white, for tricolours that would otherwise come out the same in two colours: national arms and
+emblems from Wikimedia Commons, kept in build/flags-extra/arms (made smaller by svgo) and redrawn here in the
+theme's two colours. Public domain (state symbols exempt from copyright, or released by their authors):
+Armenia ("Coat of arms of Armenia.svg"), Belgium ("Coats of arms of Belgium Government.svg"), Estonia ("Small
+coat of arms of Estonia.svg"), France ("Arms of the French Republic.svg", also used for the places that fly
+France's flag), Gabon, Germany, Hungary, Italy ("Emblem of Italy.svg"), Indonesia ("National emblem of Indonesia
+Garuda Pancasila.svg"), Mali, Peru ("Escudo nacional del Perú.svg"), Romania, Ukraine ("Lesser Coat of Arms of
+Ukraine.svg"), Yemen ("Emblem of Yemen.svg"), Lithuania, Bulgaria, Colombia, Russia ("Coat of Arms of the
+Russian Federation.svg", Yevgeny Ukhnalyov's design: public domain in Russia, CC BY-SA 2.0 elsewhere), Poland
+("Herb Polski.svg", Zygmunt Kamiński and Andrzej Heidrich's design), Azerbaijan ("Emblem of Azerbaijan.svg",
+vector by Zscout370), Austria ("Austria Bundesadler.svg", by Peter Diem with the Federal Ministry of Defence's
+web team); otherwise "Coat of arms of <country>.svg".
+Under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0), changed (recoloured): Chad, "Coat of arms of
+Chad.svg" by Milenioscuro; Ireland, "Coat of arms of Ireland.svg" by Setanta Saki (also marked public domain as
+an Irish Government work).
+Under CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0), changed (recoloured, coordinates rounded); the
+flag files made from them (styles/flags/<key>.svg) are adaptations, shared under the same licence: the Netherlands
+(also used for Caribbean Netherlands), "State coat of arms of the Netherlands.svg" by Sodacan; Senegal, "Coat of
+arms of Senegal.svg" by Xavi Garcia (Xavigivax); Nigeria, "Coat of arms of Nigeria.svg" by Lumia1234; Sierra
+Leone, "Coat of arms of Sierra Leone.svg", derivative work by Yuma from files by Bluebear2, Rinaldum, S@m,
+Zigeuner and Thommy9; Monaco, "Coat of arms of Monaco.svg" by Denelson83 and Echando una mano; Guinea, "Coat of
+Arms of Guinea.svg" by Turn685, derivative work by Avenhar.
+Also under CC BY-SA 3.0 and adapted the same way: Luxembourg, traced from a picture of "Coat of arms of
+Luxembourg (Lesser).svg" (en:User:Ssolbergj and the authors of its sources; derivative works by Fry1989 and
+Xavigivax); Côte d'Ivoire, traced from a picture of "Coat of arms of Ivory Coast.svg" by Prez001; Donetsk (in
+place of its flag), "Coat of Arms of the Donetsk People's Republic.svg", SVG adaptation by MrPenguin20 of the
+arms uploaded by Юрас (also marked public domain as a state symbol).
+Under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), adapted the same way: Dagestan (in place of
+its flag), traced from a picture of "Coat of arms of Dagestan.svg" by Vichycombo.
+Public domain as state symbols, in place of their flags: Luhansk, traced from a picture of "Coat of arms of Lugansk
+People's Republic.svg" by Leonid 2; South Ossetia, traced from a picture of "Emblem of South Ossetia.svg" by
+Oc-pecypc; Republika Srpska, traced from a picture of "Seal of the Republika Srpska.svg" (also CC BY-SA 3.0; its
+uploaders are listed in the file's history); Sudan, "Emblem of Sudan.svg" by Thommy (CC0).

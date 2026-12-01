@@ -1,0 +1,534 @@
+// build/flags.mjs — every flag in the theme's two colours, for scripts/flags.js.
+//
+//   node build/flags.mjs path/to/flag-icons [path/to/hata]
+//     flag-icons: npm pack flag-icons (MIT); hata: npm pack @johnmorrisdotca/hata (MIT code; its flags are
+//     public-domain or CC0 drawings from Wikimedia Commons, each recorded in its manifest). Licences and
+//     sources: styles/flags/LICENSE.txt. Flags neither has are drawn in build/flags-extra/.
+//
+// Writes styles/flags/<key>.svg, one a flag, and styles/flags/index.json, their keys. Keys: a country's two letters
+// (its flag emoji), a subdivision's code (gb-eng, us-ca: their emoji tag sequences), or three letters for
+// a flag with no emoji of its own (see EXTRA below). Every flag is 4:3 (640×480), a square one square (480×480): see "One shape" below.
+//
+// Each flag's colours are sorted by lightness: the darkest becomes var(--flag-dark), the lightest
+// var(--flag-light), and the ones between become hatching (dark lines on light) where hatching reads,
+// denser for darker, each at its own angle; otherwise every colour goes to the dark or the light (see "Hatch
+// or two colours" below). scripts/flags.js sets --flag-dark to whichever of the theme's text and background
+// is darker, so in a light theme the darkest flag colour is the text colour, and in a dark theme the lightest is.
+import { chromium } from 'playwright';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { optimize } from 'svgo';
+
+const [FI, HATA] = process.argv.slice(2);
+if (!FI) { console.error('usage: node build/flags.mjs path/to/flag-icons [path/to/hata]'); process.exit(1); }
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// FLAGS_ONLY=us-ga,nen FLAGS_OUT=/tmp/x: just those, written elsewhere (for trying a change).
+const OUT = path.join(process.env.FLAGS_OUT || path.join(ROOT, 'styles', 'flags'), 'index.json');
+const ONLY = process.env.FLAGS_ONLY ? new Set(process.env.FLAGS_ONLY.split(',')) : null;
+const DRAWN = path.join(ROOT, 'build', 'flags-extra');
+
+// From hata, by its module name: the 50 states and DC, and flags in place of (or beside) flag-icons'.
+const STATES = 'al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc'.split(' ');
+const FROM_HATA = {
+    sy: 'sy',                 // Syria's flag since 2025: green, white and black, three red stars
+    af: 'af--de-facto',       // the Islamic Emirate of Afghanistan's flag
+    irp: 'ir--pahlavi-1964',  // Iran, the Lion and Sun (1964–1980)
+    tib: 'xtb',               // Tibet, the snow lion flag
+    bl: 'bl--local',          // Saint-Barthélemy's own flag, its arms on white (CC BY 2.5: credited in LICENSE.txt)
+    // France's overseas places with flags of their own, not France's (Wendy: "random french dependencies just get the FR flag").
+    gf: 'gf--local', gp: 'gp--local', pm: 'pm--local', re: 're--local', wf: 'wf--local', yt: 'yt--local', mq: 'mq',
+    ...Object.fromEntries(STATES.map((s) => [`us-${s}`, `us-${s}`])),
+};
+// Drawn for this site (build/flags-extra): three letters where there's no emoji of their own; a
+// subdivision's code where there is (Dagestan ru-da, Chechnya ru-ce, Gagauzia md-ga, Republika Srpska ba-srp).
+const EXTRA = ['art', 'abk', 'ncy', 'krd', 'nen', 'pmr', 'ich', 'sea', 'azw', 'bfr', 'sml', 'ru-ce', 'md-ga',
+    // The Revolution and early America (Commons' public-domain drawings, or drawn here), and Israel's Ink Flag.
+    'gmb', 'sol', 'gad', 'aph', 'gwh', 'ink',
+    // In place of flag-icons' own: South Korea, its taegeuk in two clean halves.
+    'kr'];
+// Wendy's calls where the rule would hatch: two colours.
+const TWO_COLOURS = new Set(['nen', 'kp', 'lc', 'tz', 'tl', 'aw', 'cu', 'pa']);
+// Wendy's calls on a colour: [the colour (or 'field', the flag's largest), 'dark' or 'light'].
+const COLOURS = {
+    pg: [[[206, 17, 38], 'light'], [[255, 204, 0], 'dark']],   // Papua New Guinea: the bird black on white
+    'us-vt': [['field', 'dark']],                                // Vermont: a black field
+    bg: [[[212, 46, 18], 'light'], [[254, 208, 24], 'dark']],   // Bulgaria's arms: the gold lions dark, the red shield light
+    aw: [[[204, 0, 0], 'light']],                                // Aruba: the star white
+    // [colour, 'dark' | 'light' | 'hatch' | null, 'outline'?]: an outlined colour gets a band of the other colour around it.
+    md: [[[0, 70, 174], 'light'], [[204, 9, 47], 'light'], [[255, 210, 0], 'light']],   // Moldova: no black bands, just the eagle
+    'us-oh': [[[200, 16, 46], 'dark']],                          // Ohio: the red stripes dark, so they show
+    cx: [[[28, 138, 66], 'light'], [[255, 198, 57], 'dark']],   // Christmas Island: the bird dark on white, not in hatching
+    dz: [[[210, 16, 52], null, 'outline']],                      // Algeria: the crescent across both halves
+    pt: [[[255, 255, 0], 'light', 'outline']],                   // Portugal: the sphere white, outlined
+    kr: [[[205, 46, 58], 'light', 'outline']],                   // South Korea: the taegeuk's red half white, outlined
+    no: [[[237, 41, 57], 'hatch']],                              // Norway, not Iceland: the field hatched
+    bd: [[[0, 106, 78], 'hatch'], [[244, 42, 65], 'dark']],     // Bangladesh, not Palau (or Japan): the field hatched
+    jo: [[[206, 17, 38], null, 'outline']],                      // Jordan, Comoros, South Sudan: the triangle apart from the stripes
+    km: [[[35, 158, 70], null, 'outline']],
+    ss: [[[15, 71, 175], null, 'outline']],
+    gw: [[[206, 17, 38], 'dark'], [[0, 0, 1], 'light'], [[0, 158, 73], 'hatch']],   // Guinea-Bissau: the star white on the red, out of the hatching
+    'us-az': [[[206, 92, 23], 'light']],                         // Arizona: the copper star light
+    lu: [[[234, 46, 49], 'light']],                              // Luxembourg's arms: the red lion light, so it shows on the blue
+    ci: [[[50, 164, 62], 'dark']],                               // Côte d'Ivoire's arms: the green shield dark, its elephant white
+    dpr: [[[228, 30, 38], 'dark']],                              // Donetsk's arms: the red shield dark, the archangel white
+    tib: [[[91, 165, 106], 'dark']],                             // Tibet: the snow lions' green manes (a gradient) dark, as before
+};
+// Square flags stay square (Wendy: "those are cute"): flag-icons' 1:1 drawings of these, and any flag
+// drawn within about a seventh of square (Rhode Island).
+const SQUARE = new Set(['ch', 'va']);
+// Flags whose ends may be cut to reach 4:3 where nothing plain can give (Arizona's star was squeezed).
+const CUT = new Set(['us-az']);
+// Flags squeezed evenly instead: Ohio's swallowtail is see-through, and the windows' overlaps showed through it.
+const EVEN = new Set(['us-oh']);
+// Flags drawn in two colours with outlines instead of hatching (Wendy's idea): what would be hatched is dark,
+// outlined in light, so it's still told apart from the dark beside it.
+const OUTLINE = new Set(['ae', 'art', 'bd', 'bj', 'cm', 'cz', 'dj', 'eh', 'er', 'gq', 'jm', 'jo', 'ki', 'kw', 'la', 'lk',
+    'mg', 'mm', 'mr', 'ph', 'ps', 're', 'ru-ce', 'sb', 'sea', 'sr', 'st', 'sx', 'tg', 'ug', 'uz', 'vu',
+    'us-co', 'us-ia', 'us-mo', 'us-ms', 'us-nc', 'us-tx', 'us-ut', 'us-wy']);
+
+const jobs = [];
+const fi = path.join(FI, 'flags', '4x3');
+for (const f of (await fs.readdir(fi)).sort()) {
+    const m = f.match(/^([a-z]{2}|gb-(eng|sct|wls|nir))\.svg$/); if (!m) continue;
+    jobs.push({ key: m[1], svg: await fs.readFile(path.join(SQUARE.has(m[1]) ? fi.replace(/4x3$/, '1x1') : fi, f), 'utf8'), from: 'flag-icons' });
+}
+if (HATA) {
+    const manifest = JSON.parse(await fs.readFile(path.join(HATA, 'dist', 'manifest.json'), 'utf8'));
+    const drawings = new Map();   // module → its Commons licence
+    for (const e of manifest.flags) { drawings.set(e.code.toLowerCase(), e.licence); for (const v of e.variants || []) if (v.module && v.drawing) drawings.set(v.module, v.drawing.licence); }
+    for (const [key, mod] of Object.entries(FROM_HATA)) {
+        const lic = drawings.get(mod);
+        // Public domain, CC0, or "accepted" (Mississippi's: any use, no conditions).
+        if (!lic || !['public-domain', 'cc0', 'accepted', 'cc-by'].includes(lic.kind)) { console.warn(`skip ${key}: ${mod} is ${lic ? lic.name : 'not in the manifest'}`); continue; }
+        const js = await fs.readFile(path.join(HATA, 'dist', 'flags', `${mod}.js`), 'utf8');
+        // The module's one string, in single quotes or backticks; read, not run.
+        const m = js.match(/var svg=(['`])((?:\\.|(?!\1)[^\\])*)\1/);
+        const svg = m[2].replace(/\\([\\'`$])/g, '$1');
+        const at = jobs.findIndex((j) => j.key === key); const job = { key, svg, from: `hata ${mod} (${lic.name})` };
+        if (at >= 0) jobs[at] = job; else jobs.push(job);
+    }
+}
+for (const key of EXTRA) {
+    const job = { key, svg: await fs.readFile(path.join(DRAWN, `${key}.svg`), 'utf8'), from: 'drawn' }, at = jobs.findIndex((j) => j.key === key);
+    if (at >= 0) jobs[at] = job; else jobs.push(job);
+}
+
+// Tricolours (and a few bicolours) that come out the same in two colours are drawn instead as their arms on
+// white (Wendy's idea: Romania's, France's and Armenia's arms are distinct; the stripes aren't). The arms
+// are Commons' drawings (credited in styles/flags/LICENSE.txt), in build/flags-extra/arms/<key>.svg. Places that fly another's flag
+// (France's overseas, Caribbean Netherlands) follow it.
+const ARMS_DIR = path.join(DRAWN, 'arms');
+const FOLLOW = { mf: 'fr', cp: 'fr', bq: 'nl' };
+const onWhite = (arms) => {
+    const open = arms.match(/<svg\b[^>]*>/)[0];
+    const num = (a) => { const m = open.match(new RegExp(`\\s${a}="([\\d.]+)(px)?"`)); return m ? +m[1] : null; };
+    const vb = (open.match(/viewBox="([^"]+)"/) || [])[1] || `0 0 ${num('width') || 100} ${num('height') || 100}`;
+    const [, , w, h] = vb.trim().split(/[\s,]+/).map(Number);
+    // The arms as tall as 70% of the flag (or 60% of its width, if wider), centred.
+    const H = Math.min(336, 384 * h / w), W = H * w / h;
+    const tag = open.replace(/\s(width|height|x|y|viewBox|preserveAspectRatio)="[^"]*"/g, '').replace(/<svg\b/, `<svg x="${(640 - W) / 2}" y="${(480 - H) / 2}" width="${W}" height="${H}" viewBox="${vb}"`);
+    // Coordinates to about a pixel of the arms' drawn height: the engraved arms (Netherlands, Nigeria…) shed a
+    // third of their bytes, and nothing shows.
+    const body = optimize(arms, { multipass: true, floatPrecision: Math.max(0, Math.ceil(Math.log10(H / h))) }).data.replace(/^<svg\b[^>]*>/, '');
+    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 480"><path fill="#fff" d="M0 0h640v480H0z"/>${tag}${body}</svg>`;
+};
+let armsKeys = [];
+try { armsKeys = (await fs.readdir(ARMS_DIR)).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)); } catch { /* none yet */ }
+for (const key of [...armsKeys, ...Object.keys(FOLLOW).filter((k) => armsKeys.includes(FOLLOW[k]))]) {
+    const svg = onWhite((await fs.readFile(path.join(ARMS_DIR, `${FOLLOW[key] || key}.svg`), 'utf8')).replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>/g, ''));
+    const at = jobs.findIndex((j) => j.key === key), job = { key, svg, from: `arms on white (${FOLLOW[key] || key})` };
+    if (at >= 0) jobs[at] = job; else jobs.push(job);
+}
+
+// Wendy's ruling: the Name is hyphenated on the shahadas too, as G-d is in English. Each "الله" is cut between
+// its two lams, where they join, and a hyphen set in the gap: [x0, x1, y0, y1] of the cut and the dash's y, in
+// the drawing's own units; the field's colour, then the writing's.
+const hyphen = (cuts, field, ink, tf = '') => `<g${tf ? ` transform="${tf}"` : ''}>` + cuts.map(([x0, x1, y0, y1, dy]) => {
+    const w = x1 - x0, t = Math.max(4, w * 0.4);
+    return `<path fill="${field}" d="M${x0} ${y0}H${x1}V${y1}H${x0}Z"/><path fill="${ink}" d="M${x0 + w * 0.15} ${dy - t / 2}H${x1 - w * 0.15}V${dy + t / 2}H${x0 + w * 0.15}Z"/>`;
+}).join('') + '</g>';
+const SHAHADA = [[450, 458, 200, 232, 218], [274, 281, 195, 232, 215]];   // the Islamic Emirate's lettering (hata)
+// In English, as everywhere: "GOD" on a state's flag is G-D, its O painted out and a dash set in its place.
+// [centre x, y, width, height, turn] of the O, in the drawing's own units; the ground's colour, then the letters'.
+const unO = (os, ground, ink) => os.map(([cx, cy, w, h, a]) => `<g transform="rotate(${a} ${cx} ${cy})">`
+    + `<path fill="${ground}" d="M${cx - w / 2} ${cy - h / 2}h${w}v${h}h${-w}Z"/><path fill="${ink}" d="M${cx - w * 0.3} ${cy - h * 0.065}h${w * 0.6}v${h * 0.13}h${-w * 0.6}Z"/></g>`).join('');
+// Iran's takbir, 22 times in square Kufic along its stripes (flag-icons draws each the same, moved): each Name's
+// two lams are cut apart at the foot and a dash set between them, on the green above and on the red below.
+const TAKBIR = [-183.8, -102.2, -21.6, 58.35, 138.67, 219.52, 300.69, 381.44, 462.19, 543.36, 622.72].flatMap((x0) => [[0, '#239f40'], [207.6, '#da0000']].map(([dy, ground]) =>
+    `<path fill="${ground}" d="M${x0 + 58} ${159.8 + dy}h4.6v4h-4.6Z"/><path fill="#fff" d="M${x0 + 58.9} ${152 + dy}h2.8v2.8h-2.8Z"/>`)).join('');
+const EDITS = {
+    sa: hyphen([[285, 297, 148, 170, 159], [178, 184, 156, 174, 165]], '#165d31', '#fff'),
+    af: hyphen(SHAHADA, '#fff', '#000'),
+    sml: hyphen(SHAHADA, '#006d21', '#fff', 'translate(260 -36.7) scale(.48)'),   // the same lettering, placed
+    // Iraq's takbir: its letters stand apart already; a dash between the two lams.
+    iq: '<path fill="#007a3d" d="M350 257h15v7h-15Z"/>',
+    // Iran: the takbirs, and the emblem (the Name, drawn): its sword parted at the middle, a dash between.
+    ir: `<g transform="translate(80)scale(.9375)">${TAKBIR}</g><path fill="#fff" d="M308 241h26v9h-26Z"/><path fill="#da0000" d="M315 244h11v3h-11Z"/>`,
+    'us-ms': unO([[15875, 17480, 730, 1020, 12]], '#041e42', '#fff'),
+    'us-fl': unO([[2021, 2129, 84, 104, 18]], '#ffb900', '#af0536'),
+    'us-ga': unO([[1204, 2050, 110, 110, 0]], '#00205b', '#eed000'),
+    'us-sd': unO([[344.4, 151.2, 6.8, 7.6, -14]], '#fff', '#000'),
+};
+for (const job of jobs) if (EDITS[job.key]) job.svg = job.svg.replace(/<\/svg>\s*$/, EDITS[job.key] + '</svg>');
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const page = await browser.newPage();
+await page.setContent('<!doctype html><html><body></body></html>');
+
+const out = {};
+for (const job of jobs) {
+    const { key: cc } = job;
+    if (ONLY && !ONLY.has(cc)) continue;
+    // Smaller first (svgo): to a thousandth of the drawing's height, no finer; ids are made unique below.
+    const h = +((job.svg.match(/viewBox="[^"]*?([\d.]+)"/) || [])[1] || 480);
+    const svg = optimize(job.svg, { multipass: true, floatPrecision: Math.max(1, Math.ceil(Math.log10(1000 / h))) }).data;
+    out[cc] = await page.evaluate(async ({ cc, svg, two, force: calls, cuts, even, outline }) => {
+        const norm = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#010203'; x.fillStyle = c; const v = x.fillStyle; if (v === '#010203' && !/^#010203$/i.test(c)) return null; const m = v.match(/^#(..)(..)(..)$/); return m ? m.slice(1).map((h) => parseInt(h, 16)) : v.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number); };
+        const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        const NS = 'http://www.w3.org/2000/svg';
+
+        // One shape: every flag 4:3 (a square one stays square), in a 640×480 frame (480×480). Content-aware:
+        // what's plain along the long side (stripes running on past a canton, a field beside an emblem) is
+        // squeezed, and what isn't (cantons, emblems, seals) keeps its shape; only if the plain parts can't
+        // give enough is the whole flag squeezed the rest of the way. Nothing is cut off. The layout is
+        // worked out here from the drawing at its own proportions; the analysis below uses the flag simply
+        // squeezed to the frame, and "Slices" at the end draws it in the content-aware layout.
+        const src = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+        const cut = window.cut = window.cut || [];
+        const vb = (src.getAttribute('viewBox') || `0 0 ${parseFloat(src.getAttribute('width')) || 640} ${parseFloat(src.getAttribute('height')) || 480}`).trim().split(/[\s,]+/).map(Number);
+        const r = vb[2] / vb[3], square = r <= 1.15;
+        const FW = square ? 480 : 640, FH = 480, T = FW / FH;
+        const { across, segs } = await (async () => {
+            const across = r > T;   // along x (wider than the frame) or along y (taller)
+            if (even || Math.abs(r / T - 1) < 0.005) return { across, segs: [{ a: 0, b: 1, s: 1 }] };
+            const H0 = 240, W0 = Math.round(H0 * r);
+            const s1 = src.cloneNode(true); s1.setAttribute('width', W0); s1.setAttribute('height', H0); s1.setAttribute('preserveAspectRatio', 'none');
+            const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(s1)); await im.decode();
+            const c = document.createElement('canvas'); c.width = W0; c.height = H0; c.getContext('2d').drawImage(im, 0, 0, W0, H0);
+            const d = c.getContext('2d').getImageData(0, 0, W0, H0).data;
+            const N = across ? W0 : H0, M = across ? H0 : W0;
+            const at = (u, v) => 4 * (across ? v * W0 + u : u * W0 + v);
+            // A line across the flag is plain if it's the same as the one before it (all but 1% of it).
+            const plain = new Uint8Array(N);
+            for (let u = 1; u < N; u++) { let diff = 0; for (let v = 0; v < M; v++) { const i = at(u, v), j = at(u - 1, v); if (Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) > 40) diff++; } plain[u] = diff <= M * 0.01; }
+            plain[0] = plain[1];
+            // Runs of plain shorter than 4 lines are left alone (an edge's anti-aliasing, a hairline gap).
+            for (let u = 0; u < N;) { let e = u; while (e < N && plain[e] === plain[u]) e++; if (plain[u] && e - u < 4) for (let k = u; k < e; k++) plain[k] = 0; u = e; }
+            const want = across ? H0 * T : W0 / T, MIN = 0.2;   // a plain part keeps at least a fifth of its length
+            // Where Wendy has said so (CUT: Arizona, rays everywhere), the ends are cut, evenly, rather than the
+            // star squeezed: as little as gets the rest from the plain parts.
+            let e0 = 0;
+            const P = (k) => { let n = 0; for (let u = k; u < N - k; u++) n += plain[u]; return n; };
+            while (cuts && e0 < N / 4 && P(e0) * (1 - MIN) < N - 2 * e0 - want) e0++;
+            const n0 = N - 2 * e0, need = n0 - want, f = P(e0) ? Math.max(MIN, 1 - need / P(e0)) : 1;
+            if (e0) {
+                const i = across ? 0 : 1;
+                vb[i] += vb[i + 2] * e0 / N; vb[i + 2] *= n0 / N;
+                cut.push(cc);
+            }
+            const segs = [];
+            for (let u = e0; u < N - e0;) { let e = u; while (e < N - e0 && plain[e] === plain[u]) e++; segs.push({ a: (u - e0) / n0, b: (e - e0) / n0, s: plain[u] ? f : 1 }); u = e; }
+            return { across, segs };
+        })();
+        const doc = document.implementation.createDocument(NS, 'svg', null), root = doc.documentElement;
+        root.setAttribute('viewBox', `0 0 ${FW} ${FH}`);
+        const inner = doc.importNode(src, true);
+        ['id', 'x', 'y'].forEach((a) => inner.removeAttribute(a));
+        inner.setAttribute('viewBox', vb.join(' ')); inner.setAttribute('width', FW); inner.setAttribute('height', FH); inner.setAttribute('preserveAspectRatio', 'none');
+        root.append(inner);
+
+        // The palette: every colour written in it, and black where a shape has no fill of its own.
+        const PAINT = ['fill', 'stroke', 'stop-color', 'color'];   // color: what currentColor means inside
+        const colours = new Map();
+        const note = (v) => { if (!v) return; v = v.trim(); if (/^(none|transparent|inherit|currentcolor)$/i.test(v) || v.startsWith('url(')) return; const c = norm(v); if (c) colours.set(hex(c), c); };
+        const DECL = /(fill|stroke|stop-color|color)\s*:\s*([^;}"']+)/g;
+        for (const el of root.querySelectorAll('*')) {
+            for (const a of PAINT) note(el.getAttribute(a));
+            for (const m of (el.getAttribute('style') || '').matchAll(DECL)) note(m[2]);
+            if (el.localName === 'style') for (const m of el.textContent.matchAll(DECL)) note(m[2]);   // a stylesheet inside the drawing
+        }
+        colours.set('#000000', [0, 0, 0]);
+
+        // The flag drawn 240 high, each pixel given the colour it's painted in (blends at edges: none).
+        const H = 240, W = Math.round(H * FW / FH);
+        const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(root));
+        await img.decode();
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, W, H);
+        const px = cx.getImageData(0, 0, W, H).data;
+        const list = [...colours].map(([h, c]) => ({ h, c, l: lum(c), n: 0 }));
+        const at = new Int16Array(W * H).fill(-1);
+        for (let i = 0; i < W * H; i++) {
+            if (px[i * 4 + 3] < 250) continue;
+            const p = [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
+            let best = -1, bd = 1e9; list.forEach((k, j) => { const d = dist(p, k.c); if (d < bd) { bd = d; best = j; } });
+            if (bd < 24) { at[i] = best; list[best].n++; }
+        }
+        // Nearly the same colour twice (an artist's #fff and #fefefe): one colour.
+        const kept = [];
+        for (const k of [...list].filter((k) => k.n).sort((a, b) => b.n - a.n)) { const same = kept.find((x) => dist(x.c, k.c) < 40); if (same) { same.n += k.n; k.to = same; } else { k.to = k; kept.push(k); } }
+        const lab = new Int16Array(W * H).fill(-1);
+        for (let i = 0; i < W * H; i++) if (at[i] >= 0) lab[i] = kept.indexOf(list[at[i]].to);
+        const total = kept.reduce((s, k) => s + k.n, 0) || 1;
+        kept.forEach((k) => { k.w = k.n / total; });
+        // How thick each colour's shapes are (how far, typically, from the edge of its own colour, of the
+        // flag's height), in how many pieces (of 0.3% or more), and which colours touch which, and how much.
+        const D = new Float32Array(W * H).fill(1e9);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, l = lab[i];
+            if ((x > 0 && lab[i - 1] !== l) || (y > 0 && lab[i - W] !== l) || (x < W - 1 && lab[i + 1] !== l) || (y < H - 1 && lab[i + W] !== l)) D[i] = 0; }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x;
+            if (x > 0) D[i] = Math.min(D[i], D[i - 1] + 1); if (y > 0) D[i] = Math.min(D[i], D[i - W] + 1);
+            if (x > 0 && y > 0) D[i] = Math.min(D[i], D[i - W - 1] + 1.414); if (x < W - 1 && y > 0) D[i] = Math.min(D[i], D[i - W + 1] + 1.414); }
+        for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x;
+            if (x < W - 1) D[i] = Math.min(D[i], D[i + 1] + 1); if (y < H - 1) D[i] = Math.min(D[i], D[i + W] + 1);
+            if (x < W - 1 && y < H - 1) D[i] = Math.min(D[i], D[i + W + 1] + 1.414); if (x > 0 && y < H - 1) D[i] = Math.min(D[i], D[i + W - 1] + 1.414); }
+        const seen = new Uint8Array(W * H);
+        kept.forEach((k) => { k.pieces = 0; k.ds = []; k.touch = new Map(); k.holds = 0; });
+        // Small details: a piece under 1.5% of the flag, off its edges (a star, a crescent, a charge), and
+        // the colour around it (the one most of its edge meets).
+        const details = [];
+        for (let s0 = 0; s0 < W * H; s0++) {
+            if (seen[s0] || lab[s0] < 0) continue;
+            const k = lab[s0]; let n = 0, edge = false; const st = [s0], mine = []; seen[s0] = 1;
+            while (st.length) { const i = st.pop(); n++; mine.push(i); kept[k].ds.push(D[i]); const y = (i / W) | 0, x = i % W;
+                if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
+                for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && !seen[j] && lab[j] === k) { seen[j] = 1; st.push(j); } }
+            if (n > W * H * 0.003) kept[k].pieces++;
+            if (edge || n < W * H * 0.0003 || n > W * H * 0.015) continue;
+            const round = new Map();
+            for (const i of mine) { if (D[i] > 0) continue; const y = (i / W) | 0, x = i % W;
+                for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const b = lab[yy * W + xx]; if (b >= 0 && b !== k) round.set(b, (round.get(b) || 0) + 1); } }
+            const all = [...round.values()].reduce((a, b) => a + b, 0), [sur, m] = [...round].sort((a, b) => b[1] - a[1])[0] || [];
+            if (all && m / all >= 0.5) { details.push({ k, sur, n }); kept[sur].holds += n / (W * H); }
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // touching: another colour within 2 pixels
+            const a = lab[y * W + x]; if (a < 0 || D[y * W + x] > 2) continue;
+            const near = new Set();
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy < 0 || xx < 0 || yy >= H || xx >= W) continue; const b = lab[yy * W + xx]; if (b >= 0 && b !== a) near.add(b); }
+            for (const b of near) kept[a].touch.set(b, (kept[a].touch.get(b) || 0) + 1 / H);
+        }
+        kept.forEach((k) => { k.ds.sort((a, b) => a - b); k.thick = k.ds.length ? k.ds[Math.floor(k.ds.length * 0.75)] / H : 0; delete k.ds; });
+
+        // Hatch or two colours. The darkest and lightest are chosen among colours of 2% or more (a speck
+        // of white in a motto is not the flag's lightest). Between them, a colour is hatched only where
+        // hatching reads: 8% or more of the flag, shapes thick enough for the lines (not stripes), in at
+        // most three pieces (not a field cut up by crosses), and not a field over half the flag with real
+        // dark shapes on it, and never around a small detail (Wendy's rule: a detail is neither hatched nor
+        // surrounded by hatching). A flag of five colours or more is drawn in two. Every other colour goes to
+        // the dark or the light, whichever it's nearer in lightness. (Tuned on Wendy's picks: two colours
+        // for US, ZA, GB, BR, LR, MY, PN, ES, CD, CC; hatching for BB, BA, BY, BF, DO, AX.)
+        // Wendy's calls on a colour come first, and a colour she's placed is never the darkest or lightest
+        // the others are measured against (Aruba's red star, called white, is the darkest red there is).
+        const force = new Map();
+        for (const [c, t, how] of calls) {
+            const k = c === 'field' ? [...kept].sort((a, b) => b.w - a.w)[0] : [...kept].sort((a, b) => dist(a.c, c) - dist(b.c, c))[0];
+            if (k && (c === 'field' || dist(k.c, c) < 100)) { if (t) force.set(k, t); if (how === 'outline') k.outline = true; }
+        }
+        const big = kept.filter((k) => k.w >= 0.02), free = big.filter((k) => !force.has(k)), freeAll = kept.filter((k) => !force.has(k) && k.w >= 0.003);
+        const from = free.length >= 2 ? free : freeAll.length >= 2 ? freeAll : big.length >= 2 ? big : kept;
+        const byLum = [...from].sort((a, b) => a.l - b.l);
+        const dark = byLum[0], light = byLum.length > 1 ? byLum.at(-1) : null;
+        const busy = big.length >= 5 || two;
+        const hatchable = busy ? [] : kept.filter((k) => k !== dark && k !== light && !force.has(k) && k.w >= 0.08 && k.thick >= 0.04 && k.pieces <= 3 && !(k.w >= 0.5 && dark && dark.w >= 0.10) && k.holds < 0.001)
+            .sort((a, b) => b.w - a.w).slice(0, 4).concat([...force].filter(([, t]) => t === 'hatch').map(([k]) => k)).slice(0, 4).sort((a, b) => a.l - b.l);
+        // OUTLINE: what would be hatched is dark instead, outlined in light where it meets the dark.
+        if (outline) hatchable.forEach((k) => force.set(k, 'dark'));
+        const mids = outline ? [] : hatchable;
+        const ANG = [45, 135, 0, 90], WIDTH = [52, 40, 28, 18];   // darker: wider lines (of 80)
+        mids.forEach((k, i) => { k.tok = `var(--f-${cc}-h${i})`; k.width = WIDTH[Math.min(3, Math.round(i * 3 / Math.max(1, mids.length - 1)))]; k.angle = ANG[i]; });
+        if (dark && !mids.includes(dark)) dark.tok = 'var(--flag-dark)';
+        if (light && !mids.includes(light)) light.tok = 'var(--flag-light)';
+        force.forEach((t, k) => { if (t !== 'hatch') k.tok = `var(--flag-${t})`; });
+        const Lstar = (c) => { const y = lum(c); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+        const snap = (c) => (!light || Math.abs(Lstar(c) - Lstar(dark.c)) <= Math.abs(Lstar(c) - Lstar(light.c)) ? dark.tok : light.tok);
+        kept.forEach((k) => { if (!k.tok) { k.tok = snap(k.c); k.snapped = true; } });
+        // A thin border must not run into the field beside it: where a thin shape (a fimbriation, a stripe)
+        // and what it touches have come out the same, the colour that was only snapped goes to the other
+        // side, if that leaves fewer such meetings (South Africa's red and blue: dark, so the white and gold
+        // borders show). Two thick shapes may share a colour (Taiwan's red field and blue canton).
+        // Nor a detail into what's around it (Jordan's star, Mozambique's emblem): each one counts as a meeting.
+        const clash = () => { let s = 0; for (const a of kept) for (const [bi, len] of a.touch) { const b = kept[bi]; if (a.tok === b.tok && (a.thick < 0.04 || b.thick < 0.04) && len >= 0.15) s += len; }
+            for (const d of details) if (kept[d.k].tok === kept[d.sur].tok) s += 0.2 + 100 * d.n / (W * H); return s; };
+        const other = (t) => (t === dark.tok && light ? light.tok : dark.tok);
+        for (let round = 0; round < 8; round++) {
+            let best = null, now = clash(), gain = 0;
+            for (const k of kept.filter((k) => k.snapped)) { const was = k.tok; k.tok = other(was); const g = now - clash(); k.tok = was; if (g > gain + 1e-9) { gain = g; best = k; } }
+            if (!best) break;
+            best.tok = other(best.tok);
+        }
+        // OUTLINE: everything dark is outlined, so the line shows whichever is drawn on top; only the big shapes
+        // (stripes, fields, discs), never an emblem's parts.
+        if (outline) kept.forEach((k) => { if (k.tok === 'var(--flag-dark)') k.outline = true; });
+        // An outlined colour (Wendy's calls: a triangle that would melt into the stripes beside it, a crescent
+        // across two fields) is drawn with a band of the other colour around it, outside its edge.
+        const OUT = 40 * vb[3] / FH;   // drawing units: 20 of the 480-high frame show
+        const outlined = (v) => { const c = v && norm(v.trim()); const k = c && kept.find((x) => dist(x.c, c) < 40); return k && k.outline ? k : null; };
+        const pick = (c, onlySolid) => {
+            // A colour Wendy called follows her call, even one the picture never shows whole (a gradient's mean).
+            const call = calls.find(([cc0, t]) => cc0 !== 'field' && (t === 'dark' || t === 'light') && dist(cc0, c) < 40);
+            if (call) return `var(--flag-${call[1]})`;
+            const rep = kept.find((k) => dist(k.c, c) < 40);
+            if (rep && rep.tok && (!onlySolid || !mids.includes(rep))) return rep.tok;
+            return snap(c);
+        };
+        const tokenOf = (v, onlySolid) => {
+            if (!v) return v; const t = v.trim();
+            if (/^(none|transparent|inherit|currentcolor)$/i.test(t) || t.startsWith('url(')) return v;
+            const c = norm(t); return c ? pick(c, onlySolid) : v;
+        };
+
+        // Detail no screen can show: a shape under 2 units of the 640-wide frame (a fifth of a pixel even in
+        // the emoji viewer, where a flag is about 53 pixels wide) is dropped. Commons' seals are full of them.
+        {
+            const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:0;top:0;width:640px;height:480px';
+            const live = document.importNode(root, true); live.setAttribute('width', 640); live.setAttribute('height', 480); host.append(live); document.body.append(host);
+            const SHAPES = 'path,rect,circle,ellipse,polygon,polyline,line,text,use';
+            // An outlined shape's band, in its own units (a drawing may be scaled inside: Korea's is).
+            const own = [...root.querySelectorAll(SHAPES)];
+            [...live.querySelectorAll(SHAPES)].forEach((el, i) => {
+                const k = outlined(el.getAttribute('fill') || ((el.getAttribute('style') || '').match(/fill\s*:\s*([^;]+)/) || [])[1]);
+                if (!k || el.closest('defs,pattern,clipPath,mask,symbol,marker')) return;
+                const m = el.getScreenCTM(); const sc = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1;
+                own[i].setAttribute('data-sw', +(40 / (sc || 1)).toFixed(4));
+            });
+            const tiny = [...live.querySelectorAll(SHAPES)].map((el, i) => [el, i]).filter(([el]) => {
+                if (el.closest('defs,pattern,clipPath,mask,symbol,marker')) return false;
+                const b = el.getBoundingClientRect(); return b.width < 2 && b.height < 2;
+            }).map(([, i]) => i);
+            // A shape (or group) under a sixteenth of the frame, and under a third of it each way, is a detail:
+            // drawn solid, never hatched.
+            const parts = [...live.querySelectorAll(SHAPES + ',g')], orig = [...root.querySelectorAll(SHAPES + ',g')];
+            parts.forEach((el, i) => { if (el.closest('defs,pattern,clipPath,mask,symbol,marker')) return; const b = el.getBoundingClientRect(); if (b.width * b.height < FW * FH / 16 && b.width < FW / 3 && b.height < FH / 3) orig[i].setAttribute('data-detail', '');
+                if (el.localName !== 'g' && (b.width * b.height >= FW * FH / 6 || b.width >= FW * 0.9 || b.height >= FH * 0.9)) orig[i].setAttribute('data-big', ''); });
+            host.remove();
+            const all = [...root.querySelectorAll(SHAPES)]; tiny.forEach((i) => all[i].remove());
+        }
+
+        // Ids made unique to this flag, so many flags can share a page.
+        // No greys: a gradient is one colour, the mean of its stops (stops on either side of the theme's two colours
+        // would fade from one to the other), and opaque or not at all; anything half see-through is one or the other.
+        const prop = (el, p) => { const m = (el.getAttribute('style') || '').match(new RegExp(`(?:^|;)\\s*${p}\\s*:\\s*([^;]+)`)); return (m ? m[1] : el.getAttribute(p) || '').trim(); };
+        const put = (el, p, v) => { el.setAttribute(p, v); const st = el.getAttribute('style'); if (st) el.setAttribute('style', st.replace(new RegExp(`(?:^|;)\\s*${p}\\s*:[^;]*`, 'g'), '')); };
+        for (const g of root.querySelectorAll('linearGradient, radialGradient')) {
+            const stops = [...g.querySelectorAll('stop')]; if (stops.length < 2) continue;
+            const ss = stops.map((s) => ({ c: norm(prop(s, 'stop-color') || '#000'), a: prop(s, 'stop-opacity') === '' ? 1 : +prop(s, 'stop-opacity') }));
+            const seen = ss.filter((s) => s.c && s.a > 0), wt = seen.reduce((a, s) => a + s.a, 0) || 1;
+            const m = [0, 1, 2].map((i) => Math.round(seen.reduce((a, s) => a + s.c[i] * s.a, 0) / wt)), hex = '#' + m.map((v) => v.toString(16).padStart(2, '0')).join('');
+            const a = ss.reduce((x, s) => x + s.a, 0) / ss.length >= 0.5 ? 1 : 0;
+            for (const s of stops) { put(s, 'stop-color', hex); put(s, 'stop-opacity', a); }
+        }
+        for (const el of root.querySelectorAll('*')) for (const p of ['opacity', 'fill-opacity', 'stroke-opacity', 'stop-opacity']) {
+            const v = prop(el, p); if (v !== '' && +v > 0 && +v < 1) put(el, p, +v >= 0.5 ? 1 : 0);
+        }
+        // Classes are the flag's own too: a <style> inside an SVG reaches the whole page, so Russia's .fil1 would
+        // paint Azerbaijan's wherever both are shown (the emoji viewer).
+        root.querySelectorAll('[class]').forEach((el) => el.setAttribute('class', el.getAttribute('class').trim().split(/\s+/).map((c) => `f-${cc}-${c}`).join(' ')));
+        root.querySelectorAll('style').forEach((el) => { el.textContent = el.textContent.replace(/([^{}]*)(\{[^}]*\})/g, (m, sel, body) => sel.replace(/\.(-?[_a-zA-Z][\w-]*)/g, `.f-${cc}-$1`) + body); });
+        const ids = new Map();
+        root.querySelectorAll('[id]').forEach((el) => { const n = `f-${cc}-${el.id}`; ids.set(el.id, n); el.id = n; });
+        const fixRef = (v) => v && v.replace(/url\(\s*['"]?#([^'")\s]+)['"]?\s*\)/g, (m, id) => ids.has(id) ? `url(#${ids.get(id)})` : m);
+        for (const el of root.querySelectorAll('*')) {
+            const solid = el.hasAttribute('data-detail'), big = el.hasAttribute('data-big'); el.removeAttribute('data-detail'); el.removeAttribute('data-big');
+            const ok = outlined(el.getAttribute('fill') || ((el.getAttribute('style') || '').match(/fill\s*:\s*([^;]+)/) || [])[1]);
+            if (ok && !(outline && !big) && !el.getAttribute('stroke') && !/stroke\s*:/.test(el.getAttribute('style') || '')) {
+                const t = mids.includes(ok) || ok.tok === 'var(--flag-dark)' ? 'var(--flag-light)' : 'var(--flag-dark)';
+                [['stroke', t], ['stroke-width', el.getAttribute('data-sw') || +OUT.toFixed(3)], ['paint-order', 'stroke'], ['stroke-linejoin', 'round']].forEach(([a, v]) => el.setAttribute(a, v));
+            }
+            el.removeAttribute('data-sw');
+            for (const a of ['href', 'xlink:href']) { const h = el.getAttribute(a); if (h && h.startsWith('#') && ids.has(h.slice(1))) el.setAttribute(a, '#' + ids.get(h.slice(1))); }
+            for (const a of ['fill', 'stroke', 'clip-path', 'mask', 'filter']) { const v = el.getAttribute(a); if (v) el.setAttribute(a, fixRef(a === 'fill' ? tokenOf(v, solid) : a === 'stroke' ? tokenOf(v, true) : v)); }
+            const sc = el.getAttribute('stop-color'); if (sc) el.setAttribute('stop-color', tokenOf(sc, true));
+            const co = el.getAttribute('color'); if (co) el.setAttribute('color', tokenOf(co, true));
+            const st = el.getAttribute('style');
+            if (st) el.setAttribute('style', st.replace(DECL, (m, p, v) => `${p}:${fixRef(tokenOf(v, solid || p !== 'fill'))}`));
+            if (el.localName === 'style') el.textContent = el.textContent.replace(DECL, (m, p, v) => `${p}:${fixRef(tokenOf(v, p !== 'fill'))}`);
+        }
+        // A shape with no fill of its own is black: the darkest's token, or the nearest.
+        root.setAttribute('fill', pick([0, 0, 0]));
+        // Slices: the drawing, kept once (in defs), shown through one window a segment of the layout above,
+        // each squeezed by its own amount along the long side. A hatched colour is a custom property, and each
+        // window sets it to a pattern of its own, undoing that window's squeeze, so the lines keep one width
+        // and angle and run on unbroken from window to window.
+        const defs = doc.createElementNS(NS, 'defs');
+        while (root.firstChild) root.firstChild.remove();
+        const id = `f-${cc}--c`;
+        inner.setAttribute('id', id); inner.removeAttribute('preserveAspectRatio');
+        [['x', vb[0]], ['y', vb[1]], ['width', vb[2]], ['height', vb[3]]].forEach(([a, v]) => inner.setAttribute(a, v));
+        defs.append(inner);
+        // The squeezed windows go first, each running on a little under its neighbours (EPS: more than a pixel even
+        // at emoji size); the windows kept to shape go on top of them, edge to edge. So no seam shows the page
+        // through, and nothing drawn at one scale lies over a detail drawn at another.
+        const L = segs.reduce((t, g) => t + (g.b - g.a) * g.s, 0), LONG = across ? FW : FH, EPS = 40;
+        const wins = [];
+        let pos = 0;
+        const f5 = (v) => +v.toFixed(5);
+        for (const [n, g] of segs.entries()) {
+            const out = (g.b - g.a) * g.s / L * LONG;
+            const under = g.s < 1 && segs.some((h) => h.s > g.s);
+            const lo = n && under ? EPS : 0, hi = n < segs.length - 1 && under ? EPS : 0;
+            const s0 = (across ? vb[2] : vb[3]) * (g.b - g.a), sc = out / s0;            // drawing units → frame units, along the long side
+            const o0 = (across ? vb[0] : vb[1]) + (across ? vb[2] : vb[3]) * g.a;
+            const box = across ? [o0 - lo / sc, vb[1], s0 + (lo + hi) / sc, vb[3]] : [vb[0], o0 - lo / sc, vb[2], s0 + (lo + hi) / sc];
+            const win = doc.createElementNS(NS, 'svg');
+            const at = across ? [pos - lo, 0, out + lo + hi, FH] : [0, pos - lo, FW, out + lo + hi];
+            [['x', at[0]], ['y', at[1]], ['width', at[2]], ['height', at[3]]].forEach(([a, v]) => win.setAttribute(a, f5(v)));
+            win.setAttribute('viewBox', box.map(f5).join(' ')); win.setAttribute('preserveAspectRatio', 'none');
+            const sx = across ? sc : FW / vb[2], sy = across ? FH / vb[3] : sc;
+            // The frame's origin, in this window's drawing units: where every pattern starts.
+            const ox = box[0] - at[0] / sx, oy = box[1] - at[1] / sy;
+            const vars = [];
+            for (const [i, k] of mids.entries()) {
+                const p = doc.createElementNS(NS, 'pattern');
+                p.setAttribute('id', `f-${cc}-h${i}-${n}`); p.setAttribute('patternUnits', 'userSpaceOnUse'); p.setAttribute('width', '80'); p.setAttribute('height', '80');
+                p.setAttribute('patternTransform', `translate(${f5(ox)} ${f5(oy)}) scale(${f5(1 / sx)} ${f5(1 / sy)}) rotate(${k.angle})`);
+                p.innerHTML = `<rect width="80" height="80" fill="var(--flag-light)"/><rect width="${k.width}" height="80" fill="var(--flag-dark)"/>`;
+                defs.append(p);
+                vars.push(`--f-${cc}-h${i}:url(#f-${cc}-h${i}-${n})`);
+            }
+            if (vars.length) win.setAttribute('style', vars.join(';'));
+            // As one layer (the opacity makes it one), so its clipped edge doesn't let the shapes under
+            // the top one show through (a hairline at every seam).
+            const use = doc.createElementNS(NS, 'use'); use.setAttribute('href', '#' + id); use.setAttribute('opacity', '0.999');
+            win.append(use); wins.push([under ? 0 : 1, win]);
+            pos += out;
+        }
+        wins.sort((a, b) => a[0] - b[0]).forEach(([, w]) => root.append(w));
+        root.prepend(defs);
+        // An edge in the text colour, so a flag never vanishes into the page: light on light, or dark on dark.
+        const edge = doc.createElementNS(NS, 'rect');
+        [['width', FW], ['height', FH], ['fill', 'none'], ['stroke', 'var(--text-color)'], ['stroke-width', 24]].forEach(([a, v]) => edge.setAttribute(a, v));
+        root.append(edge);
+        // Decimals the drawing can show at this size (a thousandth of its height), and no more: Commons'
+        // seals carry many more.
+        // Only in path coordinates (d, points): a transform's small scale factors need every decimal.
+        const dec = Math.max(1, Math.ceil(Math.log10(1000 / vb[3])));
+        const trim = new RegExp(`(\\.\\d{${dec}})\\d+`, 'g');
+        return new XMLSerializer().serializeToString(root).replace(/>\s+</g, '><').replace(/ (d|points)="([^"]*)"/g, (m, a, v) => ` ${a}="${v.replace(trim, '$1')}"`);
+    }, { cc, svg, two: TWO_COLOURS.has(cc), force: COLOURS[cc] || [], cuts: CUT.has(cc), even: EVEN.has(cc), outline: OUTLINE.has(cc) || !!process.env.FLAGS_OUTLINE_ALL });
+}
+console.log("ends cut:", (await page.evaluate(() => window.cut || [])).join(" ") || "none");
+await browser.close();
+// Nothing but the theme's colours may be left in a flag.
+const stray = Object.entries(out).flatMap(([k, v]) => (v.match(/(?:fill|stroke|stop-color|color)\s*[:=]\s*"?\s*(#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|(?!none\b|null\b|transparent\b|inherit\b|currentcolor\b|var\b|url\b)[a-z]{3,}\b)/gi) || []).map((m) => `${k}: ${m}`));
+if (stray.length) { console.error('Colours left that are not the theme\'s:', stray.slice(0, 20)); process.exit(1); }
+// Nor greys: nothing half see-through (but the 0.999 that makes a window one layer), no gradient between the two.
+const greys = Object.entries(out).flatMap(([k, v]) => [
+    ...(v.match(/opacity\s*[:=]\s*"?\s*0?\.\d+/g) || []).filter((m) => !/0?\.999$/.test(m)),
+    ...(v.match(/<(?:linear|radial)Gradient\b[\s\S]*?<\/(?:linear|radial)Gradient>/g) || []).filter((g) => /flag-dark/.test(g) && /flag-light/.test(g)).map(() => 'gradient'),
+].map((m) => `${k}: ${m}`));
+if (greys.length) { console.error('Greys left:', greys.slice(0, 20)); process.exit(1); }
+// Nor a class one flag's <style> could share with another's.
+const shared = Object.entries(out).flatMap(([k, v]) => (v.match(/<style[^>]*>[^<]*/g) || []).flatMap((s) => (s.replace(/\{[^}]*\}/g, '').match(/\.-?[_a-zA-Z][\w-]*/g) || []).filter((c) => !c.startsWith(`.f-${k}-`)).map((c) => `${k}: ${c}`)));
+if (shared.length) { console.error('Classes not the flag\'s own:', shared.slice(0, 20)); process.exit(1); }
+// One file a flag (styles/flags/<key>.svg), and a list of them (index.json): a page fetches only the flags
+// it shows, and the emoji viewer only those near where it's scrolled to.
+const DIR = path.dirname(OUT);
+await fs.mkdir(DIR, { recursive: true });
+for (const f of await fs.readdir(DIR)) if (/\.svg$|^flags(-us)?\.json$|^index\.json$/.test(f)) await fs.rm(path.join(DIR, f));
+for (const [k, v] of Object.entries(out)) await fs.writeFile(path.join(DIR, `${k}.svg`), v.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/(<svg[^>]*?) xmlns="http:\/\/www\.w3\.org\/2000\/svg"([^>]*?xmlns="http:\/\/www\.w3\.org\/2000\/svg")/, '$1$2'));
+await fs.writeFile(path.join(DIR, 'index.json'), JSON.stringify(Object.keys(out).sort()));
+const sizes = Object.values(out).map((v) => v.length).sort((a, b) => a - b);
+console.log(`${sizes.length} flags → styles/flags/<key>.svg: median ${(sizes[sizes.length >> 1] / 1024).toFixed(1)} KB, largest ${(sizes.at(-1) / 1024).toFixed(0)} KB, all ${(sizes.reduce((a, b) => a + b, 0) / 1048576).toFixed(1)} MB`);
+const by = {}; for (const j of jobs) by[j.from.split(' ')[0]] = (by[j.from.split(' ')[0]] || 0) + 1; console.log(by);
