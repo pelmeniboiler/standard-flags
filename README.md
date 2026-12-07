@@ -3,6 +3,8 @@
 **Standard Typeface Alternative Non-color Display Approach for Regional Designators**: every flag, in one colour.
 Type a flag emoji and get its flag: 🇫🇷, 🇯🇵, or a subdivision's black flag and tag letters (🏴 g b s c t, cancel → Scotland).
 See them all in the [emoji viewer](https://pelmeniboiler.github.io/tools/emojiviewer.html#flags).
+[Read more here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-emoji-font-dare-touch/en/): *The Glyphs no
+Monochrome Emoji Font Dare Touch*.
 
 ![Flags typed in Standard Mini in a line of text, and Standard at 96 pixels](docs/fonts.png)
 
