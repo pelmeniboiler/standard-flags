@@ -2,9 +2,9 @@ name: Build and release
 
 # A pull request: build the flags and the fonts and attach them to the run (no Chromium or fontTools needed on the
 # contributor's side).
-# A push to main: rebuild dist/ (the flags, Standard and Standard-Mini) and docs/ (the README's pictures). If anything in it changed, commit it, tag a
-# new version and publish a release with the fonts, then tell pelmeniboiler.github.io so it can open a pull request
-# bumping its copy. The tag is what jsDelivr serves: cdn.jsdelivr.net/gh/pelmeniboiler/standard-flags@vX.Y.Z/dist/…
+# A push to main: rebuild dist/ (the flags, Standard and Standard-Mini) and docs/ (the README's pictures). If dist/
+# changed, commit it, tag a new version and publish a release with the fonts; pelmeniboiler.github.io takes the
+# latest at its next build. The tag is what jsDelivr serves: cdn.jsdelivr.net/gh/pelmeniboiler/standard-flags@vX.Y.Z/dist/…
 
 on:
   pull_request:
@@ -71,22 +71,12 @@ jobs:
             v=$(node -e "const [a,b,c]=process.argv[1].split('.').map(Number); console.log([a,b,c+1].join('.'))" "$last")
           fi
           npm version "$v" --no-git-tag-version --allow-same-version >/dev/null
+          # The fonts carry their version: build them again as the version they're released as, so the next build
+          # of the same sources makes the same bytes (and no release).
+          npm run -s fonts && npm run -s docs
           git add dist docs package.json package-lock.json
           git commit -m "Standard $v: dist/ rebuilt from ${GITHUB_SHA::7}" || true
           git tag "v$v"
           git push origin HEAD:main "v$v"
           # The fonts and their licence as release files; the flags (dist/flags/) are served from the tag by jsDelivr.
           gh release create "v$v" dist/*.otf dist/*.woff2 dist/Standard-LICENSE.txt --title "Standard $v" --notes "Built from ${GITHUB_SHA::7}. $(git log -1 --format=%s "$GITHUB_SHA")"
-          echo "TAG=v$v" >> "$GITHUB_ENV"
-
-      # Needs a token that may dispatch to the site (a fine-grained token with Contents: write on
-      # pelmeniboiler.github.io, saved here as the secret SITE_DISPATCH_TOKEN). Without it, the site's own
-      # daily check still finds the release.
-      - name: Tell the site
-        if: env.TAG != '' && env.SITE_DISPATCH_TOKEN != ''
-        env:
-          SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
-          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
-        run: |
-          gh api repos/pelmeniboiler/pelmeniboiler.github.io/dispatches \
-            -f event_type=standard-flags-release -f "client_payload[tag]=$TAG"

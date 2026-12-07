@@ -62,5 +62,6 @@ dist/Standard-LICENSE.txt; the flags' sources and licences, LICENSE-flags.txt, t
   and releases a new version (a patch bump, or the version in package.json if that is higher). jsDelivr serves each
   tag: cdn.jsdelivr.net/gh/pelmeniboiler/standard-flags@vX.Y.Z/dist/…. A pull request gets dist/ as a workflow
   artifact instead, and need not commit it.
-- pelmeniboiler.github.io depends on a pinned release of this repo, fetched through jsDelivr. A release here tells the
-  site, which opens a pull request bumping it; nothing reaches the site until that is merged.
+- pelmeniboiler.github.io takes this repo's latest release whenever it builds (dist/ at the tag, through jsDelivr),
+  and rebuilds daily: a release here is on the site within a day. main is prod: don't merge what isn't ready. The
+  repo must stay public for jsDelivr to serve it.
