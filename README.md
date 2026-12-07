@@ -53,7 +53,6 @@ npm ci && pip install fonttools brotli && npm run build
 `build/flags.mjs` makes each flag two colours and hatching from flag-icons, hata, Wikimedia Commons and the drawings
 in `build/flags-extra/`; `build/flag-tweaks.json` holds Wendy's calls from the site's flag tweaker.
 `build/flagfont.mjs` traces them (`build/trace.mjs`) and `build/flagfont.py` makes the fonts with fontTools.
-CLAUDE.md has the design rules.
 
 ## Credits
 
