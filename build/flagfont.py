@@ -1,11 +1,15 @@
 # build/flagfont.py — compiles Standard (Standard Typeface Alternative Non-color Display Approach for Regional
-# Designators) from the outlines build/flagfont.mjs traced (run that, not this).
+# Designators), or Standard-Light, from the outlines build/flagfont.mjs traced (run that, not this).
+#   python3 build/flagfont.py traced.json Standard|Standard-Light
 #
 # Each flag is a glyph, 0.8 em high (4:3 flags 1.07 em wide, square ones 0.8), sitting on the baseline's drop like an
 # emoji. The ligatures, in 'ccmp' (every shaper applies it): two Regional Indicators → a country's flag (🇫🇷 → fr);
 # the black flag, tag letters and the cancel tag → a subdivision's or another flag's (🏴 u s g a d, cancel → us-gad).
 # A Regional Indicator with no flag is a dashed box; the tag letters take no room; the black flag alone is a flag.
-import json, sys
+import json, os, sys
+# The same sources make the same bytes: the font's dates are fixed (fontTools reads SOURCE_DATE_EPOCH), so CI can
+# tell whether the font really changed.
+os.environ.setdefault('SOURCE_DATE_EPOCH', '1767225600')   # 2026-01-01
 from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
@@ -13,8 +17,12 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'styles' / 'fonts'
+OUT = ROOT / 'dist'
 traced = json.loads(Path(sys.argv[1]).read_text())
+FONT = sys.argv[2] if len(sys.argv) > 2 else 'Standard'
+LIGHT = FONT == 'Standard-Light'
+FAMILY = 'Standard Light' if LIGHT else 'Standard'
+VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 
 UPM, FH, BOTTOM, SIDE = 1000, 800, -150, 40     # flag height, its foot below the baseline, room either side
 name = lambda k: 'flag_' + k.replace('-', '_')
@@ -77,15 +85,16 @@ fea = 'languagesystem DFLT dflt;\nlanguagesystem latn dflt;\nfeature ccmp {\n' +
 fb = FontBuilder(UPM, isTTF=False)
 fb.setupGlyphOrder(order)
 fb.setupCharacterMap(cmap)
-fb.setupCFF('Standard-Regular', {'FullName': 'Standard'}, charstrings, {})
+fb.setupCFF(f'{FONT}-Regular', {'FullName': FAMILY}, charstrings, {})
 fb.setupHorizontalMetrics(metrics)
 fb.setupHorizontalHeader(ascent=900, descent=-250)
 fb.setupNameTable({
-    'familyName': 'Standard', 'styleName': 'Regular', 'uniqueFontIdentifier': 'Standard-Regular-1.0',
-    'fullName': 'Standard', 'psName': 'Standard-Regular', 'version': 'Version 1.000',
+    'familyName': FAMILY, 'styleName': 'Regular', 'uniqueFontIdentifier': f'{FONT}-Regular-{VERSION}',
+    'fullName': FAMILY, 'psName': f'{FONT}-Regular', 'version': f'Version {VERSION}',
     'copyright': 'Copyright 2026 Wendy (pelmeniboiler.github.io). Made by Claude, with Wendy.',
     'description': 'Standard Typeface Alternative Non-color Display Approach for Regional Designators: every flag on '
-                   'pelmeniboiler.github.io in one colour. Type a flag emoji and get its flag.',
+                   'pelmeniboiler.github.io in one colour. Type a flag emoji and get its flag.'
+                   + (' Light: each flag with the detail text size shows, a fraction of the size.' if LIGHT else ''),
     'licenseDescription': 'CC BY-SA 4.0. Credits for every flag drawing in Standard-LICENSE.txt.',
     'licenseInfoURL': 'https://creativecommons.org/licenses/by-sa/4.0/',
 })
@@ -93,8 +102,9 @@ fb.setupOS2(sTypoAscender=900, sTypoDescender=-250, sTypoLineGap=0, usWinAscent=
 fb.setupPost()
 addOpenTypeFeaturesFromString(fb.font, fea)
 OUT.mkdir(parents=True, exist_ok=True)
-otf = OUT / 'Standard.otf'
+otf = OUT / f'{FONT}.otf'
 fb.font.save(otf)
-w = TTFont(otf); w.flavor = 'woff2'; w.save(OUT / 'Standard.woff2')
-# Its licence, with every flag's credit, is styles/fonts/Standard-LICENSE.txt (kept by hand, beside it).
-print(f"{len(traced)} flags → {otf.name} ({otf.stat().st_size // 1024} KB), Standard.woff2 ({(OUT / 'Standard.woff2').stat().st_size // 1024} KB)")
+woff2 = OUT / f'{FONT}.woff2'
+w = TTFont(otf); w.flavor = 'woff2'; w.save(woff2)
+# Its licence, with every flag's credit, is LICENSE (kept by hand), copied to dist/Standard-LICENSE.txt.
+print(f"{len(traced)} flags → {otf.name} ({otf.stat().st_size // 1024} KB), {woff2.name} ({woff2.stat().st_size // 1024} KB)")

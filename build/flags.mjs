@@ -1,32 +1,31 @@
-// build/flags.mjs — every flag in the theme's two colours: the drawings the flag pictures in text
-// (build/flag-images.mjs), the flag font (build/flagfont.mjs) and the flag tweaker (scripts/flags.js) are made from.
+// build/flags.mjs — every flag in two colours and hatching: the drawings Standard is made from (build/flagfont.mjs),
+// published in dist/flags/ for anyone to draw in their own two colours (pelmeniboiler.github.io colours them per theme
+// and shows them in its flag tweaker).
 //
-//   node build/flags.mjs path/to/flag-icons [path/to/hata]
-//     flag-icons: npm pack flag-icons (MIT); hata: npm pack @johnmorrisdotca/hata (MIT code; its flags are
-//     public-domain or CC0 drawings from Wikimedia Commons, each recorded in its manifest). Licences and
-//     sources: styles/flags/LICENSE.txt. Flags neither has are drawn in build/flags-extra/.
+//   node build/flags.mjs [path/to/flag-icons [path/to/hata]]      (npm run flags: the pinned ones in node_modules)
+//     flag-icons (MIT); hata, @johnmorrisdotca/hata (MIT code; its flags are public-domain or CC0 drawings from
+//     Wikimedia Commons, each recorded in its manifest). Licences and sources: LICENSE-flags.txt. Flags neither has
+//     are drawn in build/flags-extra/.
 //
-// Writes styles/flags/<key>.svg, one a flag, and styles/flags/index.json, their keys. Keys: a country's two letters
+// Writes dist/flags/<key>.svg, one a flag, and dist/flags/index.json, their keys. Keys: a country's two letters
 // (its flag emoji), a subdivision's code (gb-eng, us-ca: their emoji tag sequences), or three letters for
 // a flag with no emoji of its own (see EXTRA below). Every flag is 4:3 (640×480), a square one square (480×480): see "One shape" below.
 //
 // Each flag's colours are sorted by lightness: the darkest becomes var(--flag-dark), the lightest
 // var(--flag-light), and the ones between become hatching (dark lines on light) where hatching reads,
 // denser for darker, each at its own angle; otherwise every colour goes to the dark or the light (see "Hatch
-// or two colours" below). The stylesheet sets --flag-dark to whichever of the theme's text and background is
-// darker (build/flag-images.mjs colours the pictures the same way), so in a light theme the darkest flag colour is
-// the text colour, and in a dark theme the lightest is.
+// or two colours" below). The flag's edge is var(--text-color). On pelmeniboiler.github.io --flag-dark is whichever
+// of the theme's text and background is darker, so in a light theme the darkest flag colour is the text colour, and in
+// a dark theme the lightest is.
 import { chromium } from 'playwright';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { optimize } from 'svgo';
-import { flagTiers, PAGES } from './flag-tiers.mjs';
 
-const [FI, HATA] = process.argv.slice(2);
-if (!FI) { console.error('usage: node build/flags.mjs path/to/flag-icons [path/to/hata]'); process.exit(1); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const [FI = path.join(ROOT, 'node_modules', 'flag-icons'), HATA = path.join(ROOT, 'node_modules', '@johnmorrisdotca', 'hata')] = process.argv.slice(2);
 // FLAGS_ONLY=us-ga,us-nen FLAGS_OUT=/tmp/x: just those, written elsewhere (for trying a change).
-const OUT = path.join(process.env.FLAGS_OUT || path.join(ROOT, 'styles', 'flags'), 'index.json');
+const OUT = path.join(process.env.FLAGS_OUT || path.join(ROOT, 'dist', 'flags'), 'index.json');
 const ONLY = process.env.FLAGS_ONLY ? new Set(process.env.FLAGS_ONLY.split(',')) : null;
 const DRAWN = path.join(ROOT, 'build', 'flags-extra');
 
@@ -42,7 +41,7 @@ const FROM_HATA = {
     gf: 'gf--local', gp: 'gp--local', pm: 'pm--local', re: 're--local', wf: 'wf--local', yt: 'yt--local', mq: 'mq',
     ...Object.fromEntries(STATES.map((s) => [`us-${s}`, `us-${s}`])),
 };
-// Drawn for this site (build/flags-extra): three letters where there's no emoji of their own; a
+// Drawn here (build/flags-extra): three letters where there's no emoji of their own; a
 // subdivision's code where there is (Dagestan ru-da, Chechnya ru-ce, Gagauzia md-ga, Republika Srpska ba-srp).
 // Russia's oblasts, krais, federal cities and okrugs.
 const RU_REGIONS = ['ru-alt', 'ru-amu', 'ru-ark', 'ru-ast', 'ru-bel', 'ru-bry', 'ru-che', 'ru-chu', 'ru-irk', 'ru-iva', 'ru-kam', 'ru-kda', 'ru-kem', 'ru-kgd', 'ru-kgn', 'ru-kha', 'ru-khm', 'ru-kir', 'ru-klu', 'ru-kos', 'ru-krs', 'ru-kya', 'ru-len', 'ru-lip', 'ru-mag', 'ru-mos', 'ru-mow', 'ru-mur', 'ru-nen', 'ru-ngr', 'ru-niz', 'ru-nvs', 'ru-oms', 'ru-ore', 'ru-orl', 'ru-per', 'ru-pnz', 'ru-pri', 'ru-psk', 'ru-ros', 'ru-rya', 'ru-sak', 'ru-sam', 'ru-sar', 'ru-smo', 'ru-spe', 'ru-sta', 'ru-sve', 'ru-tam', 'ru-tom', 'ru-tul', 'ru-tve', 'ru-tyu', 'ru-uly', 'ru-vgg', 'ru-vla', 'ru-vlg', 'ru-vor', 'ru-yan', 'ru-yar', 'ru-yev', 'ru-zab'];
@@ -220,11 +219,11 @@ for (const key of EXTRA) {
 
 // Tricolours (and a few bicolours) that come out the same in two colours are drawn instead as their arms on
 // white (Wendy's idea: Romania's, France's and Armenia's arms are distinct; the stripes aren't). The arms
-// are Commons' drawings (credited in styles/flags/LICENSE.txt), in build/flags-extra/arms/<key>.svg. Places that fly another's flag
+// are Commons' drawings (credited in LICENSE-flags.txt), in build/flags-extra/arms/<key>.svg. Places that fly another's flag
 // (France's overseas, Caribbean Netherlands) follow it.
 const ARMS_DIR = path.join(DRAWN, 'arms');
 const FOLLOW = { cp: 'fr', bq: 'nl', bv: 'no', sj: 'no' };   // (Saint Martin has arms of its own, the old ones with the pelican: Wendy)   // Bouvet and Svalbard: Norway's arms
-// Wendy's calls from the flag tweaker (tools/flagtweak.html, which commits build/flag-tweaks.json): they win
+// Wendy's calls from the flag tweaker (pelmeniboiler.github.io/tools/flagtweak.html, which commits build/flag-tweaks.json here): they win
 // over the sets above. how: "two" (two colours), "outline", "hatch" (neither), "flag" (the flag, not its arms);
 // layers ({order, hidden}), outlineWidth, outlineColour (dark, light, text) and edgeWidth, in the drawing below;
 // wantArms and note are for Claude (arms to find, things to look at) and change nothing here.
@@ -782,9 +781,6 @@ for (const job of jobs) {
     }, { cc, svg, two: TWO_COLOURS.has(cc), force: COLOURS[cc] || [], cuts: CUT_RIGHT.has(cc) ? 'right' : CUT_ALL.has(cc) ? 'all' : CUT.has(cc), even: EVEN.has(cc), outline: OUTLINE.has(cc) || !!process.env.FLAGS_OUTLINE_ALL, shape: SHAPED[cc] || null, edgeInside: EDGE_INSIDE[cc] || null, tw: TWEAKS[cc] || {}, OUTLINE_WIDTH, squareFrame: SHAPED_SQUARE.has(cc) });
 }
 console.log("ends cut:", (await page.evaluate(() => window.cut || [])).join(" ") || "none");
-// Lighter copies, for small screens: build/flag-tiers.mjs.
-const { TIERS, tiers, lite, patterned } = await flagTiers(await Promise.all(Array.from({ length: PAGES }, () => browser.newPage())), out);
-console.log(`lighter copies: ${Object.keys(tiers).length} flags (${TIERS.map((H) => `${H}: ${Object.keys(lite[H] || {}).length}`).join(', ')})`);
 await browser.close();
 // Nothing but the theme's colours may be left in a flag.
 const stray = Object.entries(out).flatMap(([k, v]) => (v.match(/(?:fill|stroke|stop-color|color)\s*[:=]\s*"?\s*(#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|(?!none\b|null\b|transparent\b|inherit\b|currentcolor\b|var\b|url\b)[a-z]{3,}\b)/gi) || []).map((m) => `${k}: ${m}`));
@@ -798,24 +794,13 @@ if (greys.length) { console.error('Greys left:', greys.slice(0, 20)); process.ex
 // Nor a class one flag's <style> could share with another's.
 const shared = Object.entries(out).flatMap(([k, v]) => (v.match(/<style[^>]*>[^<]*/g) || []).flatMap((s) => (s.replace(/\{[^}]*\}/g, '').match(/\.-?[_a-zA-Z][\w-]*/g) || []).filter((c) => !c.startsWith(`.f-${k}-`)).map((c) => `${k}: ${c}`)));
 if (shared.length) { console.error('Classes not the flag\'s own:', shared.slice(0, 20)); process.exit(1); }
-// One file a flag (styles/flags/<key>.svg), and a list of them (index.json): a page fetches only the flags
-// it shows, and the emoji viewer only those near where it's scrolled to.
+// One file a flag (dist/flags/<key>.svg), and a list of them (index.json).
 const DIR = path.dirname(OUT);
 await fs.mkdir(DIR, { recursive: true });
 for (const f of await fs.readdir(DIR)) if (/\.svg$|^flags(-us)?\.json$|^index\.json$/.test(f)) await fs.rm(path.join(DIR, f));
-// Each with an id (f-<key>), so a baked page can point at it (<use href="/styles/flags/fr.svg#f-fr">).
+// Each with an id (f-<key>), so a baked page can point at it (<use href="/dist/flags/fr.svg#f-fr">).
 for (const [k, v] of Object.entries(out)) await fs.writeFile(path.join(DIR, `${k}.svg`), v.replace('<svg ', `<svg id="f-${k}" xmlns="http://www.w3.org/2000/svg" `).replace(/(<svg[^>]*?) xmlns="http:\/\/www\.w3\.org\/2000\/svg"([^>]*?xmlns="http:\/\/www\.w3\.org\/2000\/svg")/, '$1$2'));
 await fs.writeFile(path.join(DIR, 'index.json'), JSON.stringify(Object.keys(out).sort()));
-for (const H of TIERS) {
-    const d = path.join(DIR, String(H));
-    if (!ONLY) await fs.rm(d, { recursive: true, force: true });
-    await fs.mkdir(d, { recursive: true });
-    for (const [k, v] of Object.entries(lite[H] || {})) await fs.writeFile(path.join(d, `${k}.svg`), v.replace('<svg ', `<svg id="f-${k}" xmlns="http://www.w3.org/2000/svg" `));
-}
-let allTiers = {}; if (ONLY) try { allTiers = JSON.parse(await fs.readFile(path.join(DIR, 'tiers.json'), 'utf8')); } catch { /* a first trial */ }
-for (const k of Object.keys(out)) { if (tiers[k]) allTiers[k] = tiers[k]; else delete allTiers[k]; }
-allTiers._patterned = [...new Set([...(ONLY ? allTiers._patterned || [] : []).filter((k) => !(k in out)), ...patterned])].sort();
-await fs.writeFile(path.join(DIR, 'tiers.json'), JSON.stringify(Object.fromEntries(Object.entries(allTiers).sort())));
 // For the flag tweaker: how each flag is drawn now, and the calls it was drawn with.
 const how = (k) => { const j = jobs.find((x) => x.key === k); return j.from.startsWith('arms') ? 'arms' : SHAPED[k] ? 'shaped' : OUTLINE.has(k) ? 'outline' : /<pattern/.test(out[k]) ? 'hatch' : TWO_COLOURS.has(k) ? 'two' : 'plain'; };
 let modes = {}; if (ONLY) try { modes = JSON.parse(await fs.readFile(path.join(DIR, 'modes.json'), 'utf8')); } catch { /* a first trial */ }
@@ -823,5 +808,5 @@ for (const k of Object.keys(out)) modes[k] = how(k);
 await fs.writeFile(path.join(DIR, 'modes.json'), JSON.stringify(Object.fromEntries(Object.entries(modes).sort())));
 await fs.writeFile(path.join(DIR, 'tweaks.json'), JSON.stringify({ flags: TWEAKS, outlineWidth: OUTLINE_WIDTH }));
 const sizes = Object.values(out).map((v) => v.length).sort((a, b) => a - b);
-console.log(`${sizes.length} flags → styles/flags/<key>.svg: median ${(sizes[sizes.length >> 1] / 1024).toFixed(1)} KB, largest ${(sizes.at(-1) / 1024).toFixed(0)} KB, all ${(sizes.reduce((a, b) => a + b, 0) / 1048576).toFixed(1)} MB`);
+console.log(`${sizes.length} flags → dist/flags/<key>.svg: median ${(sizes[sizes.length >> 1] / 1024).toFixed(1)} KB, largest ${(sizes.at(-1) / 1024).toFixed(0)} KB, all ${(sizes.reduce((a, b) => a + b, 0) / 1048576).toFixed(1)} MB`);
 const by = {}; for (const j of jobs) by[j.from.split(' ')[0]] = (by[j.from.split(' ')[0]] || 0) + 1; console.log(by);
