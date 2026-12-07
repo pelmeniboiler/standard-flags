@@ -8,8 +8,8 @@ they were built until December 2026, and they apply to every change.
 Standard (Standard Typeface Alternative Non-color Display Approach for Regional Designators): every flag on
 pelmeniboiler.github.io, drawn in two colours and hatching (build/flags.mjs → dist/flags/<key>.svg, with index.json,
 modes.json and tweaks.json for the site's flag tweaker), and as two fonts anyone can install (build/flagfont.mjs →
-dist/Standard.* and dist/Standard-Light.*): one colour, a flag emoji typed in them becomes its flag. Standard is traced
-720 pixels high; Standard-Light 120 high, for the web and small text, a flag as light traced at 720 keeping Standard's
+dist/Standard.* and dist/Standard-Mini.*): one colour, a flag emoji typed in them becomes its flag. Standard is traced
+720 pixels high; Standard-Mini ("Mini", not "Light": Wendy's name, so it isn't taken for a light theme's) 120 high, for the web and small text, a flag as light traced at 720 keeping Standard's
 outline. Their licence, LICENSE (CC BY-SA 4.0, every flag's credit), is kept by hand and copied to
 dist/Standard-LICENSE.txt; the flags' sources and licences, LICENSE-flags.txt, to dist/flags/LICENSE.txt.
 
@@ -57,6 +57,7 @@ dist/Standard-LICENSE.txt; the flags' sources and licences, LICENSE-flags.txt, t
   CHROMIUM_PATH out where Playwright's own Chromium is installed): `npm run flags` (flag-icons and hata come pinned in
   node_modules), then `npm run fonts`. `FLAGS_ONLY=us-ga,fr FLAGS_OUT=/tmp/x npm run flags` tries a change on a few.
 - The build is reproducible: the same sources and the same Chromium make the same bytes.
+- `npm run build` also draws the README's pictures (build/docs.mjs → docs/), committed by CI with dist/.
 - dist/ is what the site and everyone else use. CI rebuilds it on `main` and commits it; when it changed, it also tags
   and releases a new version (a patch bump, or the version in package.json if that is higher). jsDelivr serves each
   tag: cdn.jsdelivr.net/gh/pelmeniboiler/standard-flags@vX.Y.Z/dist/…. A pull request gets dist/ as a workflow

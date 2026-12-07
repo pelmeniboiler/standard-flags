@@ -1,7 +1,7 @@
 {
   "name": "standard-flags",
   "version": "1.0.0",
-  "description": "Standard (Standard Typeface Alternative Non-color Display Approach for Regional Designators): every flag in two colours and hatching, and as a monochrome font, Standard and Standard-Light.",
+  "description": "Standard (Standard Typeface Alternative Non-color Display Approach for Regional Designators): every flag in two colours and hatching, and as a monochrome font, Standard and Standard-Mini.",
   "license": "CC-BY-SA-4.0",
   "type": "module",
   "repository": "github:pelmeniboiler/standard-flags",
@@ -12,15 +12,16 @@
   "exports": {
     "./Standard.otf": "./dist/Standard.otf",
     "./Standard.woff2": "./dist/Standard.woff2",
-    "./Standard-Light.otf": "./dist/Standard-Light.otf",
-    "./Standard-Light.woff2": "./dist/Standard-Light.woff2",
+    "./Standard-Mini.otf": "./dist/Standard-Mini.otf",
+    "./Standard-Mini.woff2": "./dist/Standard-Mini.woff2",
     "./Standard-LICENSE.txt": "./dist/Standard-LICENSE.txt",
     "./flags/*": "./dist/flags/*"
   },
   "scripts": {
     "flags": "node build/flags.mjs",
     "fonts": "node build/flagfont.mjs",
-    "build": "npm run -s flags && npm run -s fonts"
+    "docs": "node build/docs.mjs",
+    "build": "npm run -s flags && npm run -s fonts && npm run -s docs"
   },
   "devDependencies": {
     "@johnmorrisdotca/hata": "1.34.0",
