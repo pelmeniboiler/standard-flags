@@ -1,10 +1,8 @@
 # Standard
 
-**Standard Typeface Alternative Non-color Display Approach for Regional Designators**: every flag, in one color.
-Type a flag emoji and get its flag: 🇫🇷, 🇯🇵, or a subdivision's black flag and tag letters (🏴 g b s c t, cancel → Scotland).
+**Standard Typeface Alternative Non-color Display Approach for Regional Designators**
 See them all in the [emoji viewer](https://pelmeniboiler.github.io/tools/emojiviewer.html#flags).
-[Read more here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-emoji-font-dare-touch/en/): *The Glyphs no
-Monochrome Emoji Font Dare Touch*.
+Read more [here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-emoji-font-dare-touch/en/).
 
 ![Flags typed in Standard Mini in a line of text, and Standard at 96 pixels](docs/fonts.png)
 
@@ -12,9 +10,6 @@ Two fonts:
 
 - **Standard**: each flag traced 720 pixels high, every detail of a seal's engraving (about 0.9 MB as woff2).
 - **Standard-Mini**: the same flags with the detail text size shows, for the web (about 0.4 MB as woff2).
-
-And the drawings they are made from, in `dist/flags/<key>.svg`: each flag in two colors and hatching, drawn with
-`var(--flag-dark)`, `var(--flag-light)` and its edge in `var(--text-color)`, so a page colors them as it likes.
 
 ![The same flag drawings in two pairs of colors](docs/drawings.png)
 
