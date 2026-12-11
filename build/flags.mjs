@@ -4,7 +4,7 @@
 //
 //   node build/flags.mjs [path/to/flag-icons [path/to/hata]]      (npm run flags: the pinned ones in node_modules)
 //     flag-icons (MIT); hata, @johnmorrisdotca/hata (MIT code; its flags are public-domain or CC0 drawings from
-//     Wikimedia Commons, each recorded in its manifest). Licences and sources: LICENSE-flags.txt. Flags neither has
+//     Wikimedia Commons, each recorded in its manifest). Licences and sources: LICENSE. Flags neither has
 //     are drawn in build/flags-extra/.
 //
 // Writes dist/flags/<key>.svg, one a flag, and dist/flags/index.json, their keys. Keys: a country's two letters
@@ -219,7 +219,7 @@ for (const key of EXTRA) {
 
 // Tricolours (and a few bicolours) that come out the same in two colours are drawn instead as their arms on
 // white (Wendy's idea: Romania's, France's and Armenia's arms are distinct; the stripes aren't). The arms
-// are Commons' drawings (credited in LICENSE-flags.txt), in build/flags-extra/arms/<key>.svg. Places that fly another's flag
+// are Commons' drawings (credited in LICENSE), in build/flags-extra/arms/<key>.svg. Places that fly another's flag
 // (France's overseas, Caribbean Netherlands) follow it.
 const ARMS_DIR = path.join(DRAWN, 'arms');
 const FOLLOW = { cp: 'fr', bq: 'nl', bv: 'no', sj: 'no' };   // (Saint Martin has arms of its own, the old ones with the pelican: Wendy)   // Bouvet and Svalbard: Norway's arms

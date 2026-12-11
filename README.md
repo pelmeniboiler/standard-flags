@@ -8,10 +8,13 @@ Read more [here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-e
 
 ![Flags typed in Standard Mini in a line of text, and Standard at 96 pixels](docs/fonts.png)
 
-Two fonts:
+Four fonts:
 
 - **Standard**: each flag traced 720 pixels high, every detail of a seal's engraving (about 0.9 MB as woff2).
 - **Standard-Mini**: the same flags with the detail text size shows, for the web (about 0.4 MB as woff2).
+- **Standard Dark** and **Standard Mini Dark**: the same, for light text on a dark ground. Standard's ink is each
+  flag's dark, as on paper; in a dark theme that turns the flag inside out. The Darks' ink is its light and its edge,
+  so light text draws it the right way round.
 
 ![The same flag drawings in two pairs of colors](docs/drawings.png)
 
@@ -55,4 +58,4 @@ in `build/flags-extra/`; `build/flag-tweaks.json` holds Wendy's calls from the s
 
 CC BY-SA 4.0 ([LICENSE](LICENSE), with every flag's credit). Made by Claude, with Wendy. The flags are from
 [flag-icons](https://github.com/lipis/flag-icons) (MIT), [hata](https://www.npmjs.com/package/@johnmorrisdotca/hata)
-(MIT; its flags public domain or CC0, from Wikimedia Commons) and Wikimedia Commons: [LICENSE-flags.txt](LICENSE-flags.txt).
+(MIT; its flags public domain or CC0, from Wikimedia Commons) and Wikimedia Commons: [LICENSE](LICENSE).
