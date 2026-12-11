@@ -1,7 +1,7 @@
 {
   "name": "standard-flags",
-  "version": "1.0.3",
-  "description": "Standard (Standard Typeface Alternative Non-color Display Approach for Regional Designators): every flag in two colours and hatching, and as a monochrome font, Standard and Standard-Mini.",
+  "version": "1.1.0",
+  "description": "Standard (Standard Typeface Alternative Non-color Display Approach for Regional Designators): every flag in two colours and hatching, and as a monochrome font, Standard and Standard-Mini, each with a Dark for light text on a dark ground.",
   "license": "CC-BY-SA-4.0",
   "type": "module",
   "repository": "github:pelmeniboiler/standard-flags",
@@ -14,6 +14,10 @@
     "./Standard.woff2": "./dist/Standard.woff2",
     "./Standard-Mini.otf": "./dist/Standard-Mini.otf",
     "./Standard-Mini.woff2": "./dist/Standard-Mini.woff2",
+    "./Standard-Dark.otf": "./dist/Standard-Dark.otf",
+    "./Standard-Dark.woff2": "./dist/Standard-Dark.woff2",
+    "./Standard-Mini-Dark.otf": "./dist/Standard-Mini-Dark.otf",
+    "./Standard-Mini-Dark.woff2": "./dist/Standard-Mini-Dark.woff2",
     "./Standard-LICENSE.txt": "./dist/Standard-LICENSE.txt",
     "./flags/*": "./dist/flags/*"
   },

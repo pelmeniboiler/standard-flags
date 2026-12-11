@@ -2,7 +2,7 @@ name: Build and release
 
 # A pull request: build the flags and the fonts and attach them to the run (no Chromium or fontTools needed on the
 # contributor's side).
-# A push to main: rebuild dist/ (the flags, Standard and Standard-Mini) and docs/ (the README's pictures). If dist/
+# A push to main: rebuild dist/ (the flags, Standard and Standard-Mini and their Darks) and docs/ (the README's pictures). If dist/
 # changed, commit it, tag a new version and publish a release with the fonts; pelmeniboiler.github.io takes the
 # latest at its next build. The tag is what jsDelivr serves: cdn.jsdelivr.net/gh/pelmeniboiler/standard-flags@vX.Y.Z/dist/…
 

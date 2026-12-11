@@ -2,9 +2,10 @@
 // fit them with straight lines. Used by build/flag-tiers.mjs (a heavy flag's lighter copies) and build/flagfont.mjs
 // (the font's glyphs). Our own, so no tracer needs installing.
 //
-//   await trace(page, svgText, { H: 720, mask: 'dark' | 'painted', edge: true, grid: 0, ss: 1 })
+//   await trace(page, svgText, { H: 720, mask: 'dark' | 'light' | 'painted', edge: true, grid: 0, ss: 1 })
 //     → { w, h, loops: [[[x, y], [x, y], …], …] }   pixels, y down; outlines one way round, holes the other.
-// mask 'dark': what's drawn in the dark (black enough); 'painted': anything drawn at all. edge: false leaves out the
+// mask 'dark': what's drawn in the dark (black enough); 'light': what's drawn in the light, and the edge with it (as
+// on a dark theme, where the edge is the text colour and so the light); 'painted': anything drawn at all. edge: false leaves out the
 // frame's edge (data-edge), which is drawn in the text colour, not the flag's. grid: corners on a grid of that many to
 // a pixel (1: whole pixels; a font's units a pixel), each where its two edges stay nearest where they were. ss: drawn
 // that many times as large and fitted there, then scaled back, so a detail a pixel wide keeps its shape.
@@ -23,7 +24,7 @@ export async function pixels(page, svg, { H = 720, mask = 'dark', edge = true } 
     return page.evaluate(async ({ svg, H, mask, edge }) => {
         const vb = (svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/) || [0, 640, 480]).slice(1).map(Number);
         const W = Math.round(H * vb[0] / vb[1]);
-        let src = svg.replace(/var\(--flag-dark\)/g, '#000').replace(/var\(--flag-light\)/g, '#fff').replace(/var\(--text-color\)/g, '#000');
+        let src = svg.replace(/var\(--flag-dark\)/g, '#000').replace(/var\(--flag-light\)/g, '#fff').replace(/var\(--text-color\)/g, mask === 'light' ? '#fff' : '#000');
         if (!edge) src = src.replace(/<(rect|path)\b[^>]*\bdata-edge=[^>]*\/>/g, '');
         src = src.replace('<svg ', `<svg width="${W}" height="${H}" `);
         const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src); await im.decode();
@@ -31,7 +32,7 @@ export async function pixels(page, svg, { H = 720, mask = 'dark', edge = true } 
         g.drawImage(im, 0, 0, W, H);
         const d = g.getImageData(0, 0, W, H).data;
         const on = new Uint8Array(W * H);
-        for (let i = 0; i < W * H; i++) on[i] = d[i * 4 + 3] > 127 && (mask === 'painted' || (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) < 3 * 128) ? 1 : 0;
+        for (let i = 0; i < W * H; i++) on[i] = d[i * 4 + 3] > 127 && (mask === 'painted' || ((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) < 3 * 128) === (mask !== 'light')) ? 1 : 0;
         const at = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? on[y * W + x] : 0);
         // The boundary, as edges between pixel corners, each with the ink on its right.
         const V = W + 1, next = new Map();

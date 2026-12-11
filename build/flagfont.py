@@ -1,6 +1,7 @@
 # build/flagfont.py — compiles Standard (Standard Typeface Alternative Non-color Display Approach for Regional
-# Designators), or Standard-Mini, from the outlines build/flagfont.mjs traced (run that, not this).
-#   python3 build/flagfont.py traced.json Standard|Standard-Mini
+# Designators), Standard-Mini, or either's Dark (for light text on a dark ground), from the outlines build/flagfont.mjs
+# traced (run that, not this).
+#   python3 build/flagfont.py traced.json Standard|Standard-Mini|Standard-Dark|Standard-Mini-Dark
 #
 # Each flag is a glyph, 0.8 em high (4:3 flags 1.07 em wide, square ones 0.8), sitting on the baseline's drop like an
 # emoji. The ligatures, in 'ccmp' (every shaper applies it): two Regional Indicators → a country's flag (🇫🇷 → fr);
@@ -20,8 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'dist'
 traced = json.loads(Path(sys.argv[1]).read_text())
 FONT = sys.argv[2] if len(sys.argv) > 2 else 'Standard'
-MINI = FONT == 'Standard-Mini'
-FAMILY = 'Standard Mini' if MINI else 'Standard'
+MINI = FONT.startswith('Standard-Mini')
+DARK = FONT.endswith('-Dark')       # traced the other way round: the flag's light and its edge are the ink
+FAMILY = FONT.replace('-', ' ')
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 
 UPM, FH, BOTTOM, SIDE = 1000, 800, -150, 40     # flag height, its foot below the baseline, room either side
@@ -94,7 +96,8 @@ fb.setupNameTable({
     'copyright': 'Copyright 2026 Wendy (pelmeniboiler.github.io). Made by Claude, with Wendy.',
     'description': 'Standard Typeface Alternative Non-color Display Approach for Regional Designators: every flag on '
                    'pelmeniboiler.github.io in one colour. Type a flag emoji and get its flag.'
-                   + (' Mini: each flag with the detail text size shows, a fraction of the size.' if MINI else ''),
+                   + (' Mini: each flag with the detail text size shows, a fraction of the size.' if MINI else '')
+                   + (' Dark: for light text on a dark ground, each flag\'s light and its edge are the ink.' if DARK else ''),
     'licenseDescription': 'CC BY-SA 4.0. Credits for every flag drawing in Standard-LICENSE.txt.',
     'licenseInfoURL': 'https://creativecommons.org/licenses/by-sa/4.0/',
 })
