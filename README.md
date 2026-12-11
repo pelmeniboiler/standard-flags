@@ -1,7 +1,9 @@
 # Standard
 
 **Standard Typeface Alternative Non-color Display Approach for Regional Designators**
+
 See them all in the [emoji viewer](https://pelmeniboiler.github.io/tools/emojiviewer.html#flags).
+
 Read more [here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-emoji-font-dare-touch/en/).
 
 ![Flags typed in Standard Mini in a line of text, and Standard at 96 pixels](docs/fonts.png)
