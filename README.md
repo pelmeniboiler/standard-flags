@@ -51,7 +51,7 @@ npm ci && pip install fonttools brotli && npm run build
 `npm run build` also draws the pictures here (`docs/`, by `build/docs.mjs`).
 
 `build/flags.mjs` makes each flag two colors and hatching from flag-icons, hata, Wikimedia Commons and the drawings
-in `build/flags-extra/`; `build/flag-tweaks.json` holds Wendy's calls from the site's flag tweaker.
+in `build/flags-extra/`; `build/flag-tweaks.json` holds calls from [flag tweaker](https://pelmeniboiler.github.io/tools/flagtweak.html).
 `build/flagfont.mjs` traces them (`build/trace.mjs`) and `build/flagfont.py` makes the fonts with fontTools.
 
 ## Credits
