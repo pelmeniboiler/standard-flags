@@ -10,15 +10,13 @@ Read more [here](https://pelmeniboiler.github.io/blog/the-glyphs-no-monochrome-e
 
 Four fonts:
 
-- **Standard**: each flag traced 720 pixels high, every detail of a seal's engraving (about 0.9 MB as woff2).
-- **Standard-Mini**: the same flags with the detail text size shows, for the web (about 0.4 MB as woff2).
-- **Standard Dark** and **Standard Mini Dark**: the same, for light text on a dark ground. Standard's ink is each
-  flag's dark, as on paper; in a dark theme that turns the flag inside out. The Darks' ink is its light and its edge,
-  so light text draws it the right way round.
+- **Standard**: 720px (about 0.9 MB as woff2).
+- **Standard-Mini**: (about 0.4 MB as woff2).
+- **Standard Dark** and **Standard Mini Dark**: for dark modes so your flags aren't turned inverse colors.
 
 ![The same flag drawings in two pairs of colors](docs/drawings.png)
 
-Every flag, in Standard Mini:
+Some flags:
 
 ![Every flag, typed in Standard Mini, in order of its key](docs/flags.png)
 
